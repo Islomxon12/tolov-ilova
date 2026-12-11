@@ -47,7 +47,7 @@ td{padding:10px 12px;border-bottom:1px solid var(--ln);vertical-align:middle}
 tbody tr:hover{background:light-dark(#faf8f5,#262320)}
 tfoot td{font-weight:800;border-bottom:0;border-top:2px solid var(--ink)}
 .n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
-.m{color:var(--mut);font-size:14px}.red{color:var(--ac);font-weight:700}
+.m{color:var(--mut);font-size:14px}.ok{color:#2e7d32;font-weight:700}.red{color:var(--ac);font-weight:700}
 .tag{display:inline-block;font-size:12.5px;font-weight:700;padding:2px 8px;border-radius:99px;border:1.5px solid var(--ln);white-space:nowrap}
 .tag.yuklandi{border-color:var(--ac);color:var(--ac)}.tag.yetkazildi{background:var(--ink);border-color:var(--ink);color:var(--bg)}.tag.bekor{color:var(--mut);text-decoration:line-through}.tag.ret{background:var(--acs);border-color:var(--acs);color:var(--ac)}
 .stsel{min-height:36px;padding:4px 8px;font-size:14px;width:auto}
@@ -99,7 +99,7 @@ tfoot td{font-weight:800;border-bottom:0;border-top:2px solid var(--ink)}
 <header class="top"><div class="in">
  <div class="brand">Tarqatish <b>ERP</b></div>
  <nav class="nav">
-  <a href="#bosh">Bosh sahifa</a><a href="#ombor">Ombor</a><a href="#buyurtmalar">Buyurtmalar</a><a href="#dokonlar">Do'konlar</a><a href="#tolovlar">To'lovlar</a><a href="#hisobot">Hisobot</a><a href="#sozlama">Sozlama</a>
+  <a href="#bosh">Bosh sahifa</a><a href="#ombor">Ombor</a><a href="#buyurtmalar">Buyurtmalar</a><a href="#dokonlar">Do'konlar</a><a href="#tolovlar">To'lovlar</a><a href="#hisobot">Hisobot</a><a href="#narx">Narx</a><a href="#sozlama">Sozlama</a>
  </nav>
  <div class="st" id="st">Yuklanmoqda…</div>
 </div></header>
@@ -109,10 +109,10 @@ tfoot td{font-weight:800;border-bottom:0;border-top:2px solid var(--ink)}
 <script>
 {
 const $=s=>document.querySelector(s),app=$('#app'),ov=$('#ov'),dlg=$('#dlg');
-const COLS=['products','shops','moves','orders','payments'];
-const S={products:[],shops:[],moves:[],orders:[],payments:[],cfg:{}};
+const COLS=['products','shops','moves','orders','payments','costs'];
+const S={products:[],shops:[],moves:[],orders:[],payments:[],costs:[],cfg:{}};
 let ready=false,view='bosh',busyN=0,loginMsg='',lmap=null,mapV=null,pickMap=null,cfgMap=null;
-const F={q:'',st:'all',from:'',to:'',otab:'q',rf:'',rt:'',dtab:'l',reg:'',sel:new Set(),route:null};
+const F={calc:'',q:'',st:'all',from:'',to:'',otab:'q',rf:'',rt:'',dtab:'l',reg:'',sel:new Set(),route:null};
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const num=v=>{const n=parseFloat(String(v??'').replace(/\s/g,'').replace(',','.'));return isFinite(n)?n:0};
 const fm=n=>{const r=Math.round(n||0);return (r<0?'−':'')+String(Math.abs(r)).replace(/\B(?=(\d{3})+(?!\d))/g,' ')};
@@ -141,6 +141,13 @@ function stockMap(skip){const m={};for(const mv of S.moves)for(const i of mv.ite
 function debts(){const m={};for(const s of S.shops)m[s.id]=num(s.open);
  for(const o of S.orders)if(eff(o))m[o.shop]=(m[o.shop]||0)+sg(o)*oSum(o);
  for(const p of S.payments)m[p.shop]=(m[p.shop]||0)-num(p.sum);return m}
+/* narx: oylik xarajat savdoning k ulushi; narx = tannarx / (1 − k − m) */
+function pricing(){const c=S.cfg||{},E=S.costs.reduce((a,x)=>a+num(x.sum),0),f=dayOff(29),eo=S.orders.filter(o=>eff(o)&&(o.date||'')>=f);
+ const r30=eo.reduce((a,o)=>a+sg(o)*oSum(o),0),c30=eo.reduce((a,o)=>a+sg(o)*oCost(o),0),R=num(c.plan)>0?num(c.plan):r30;
+ const k=R>0?E/R:null,m=(c.margin!=null&&c.margin!==''?num(c.margin):10)/100;return {E,R,r30,c30,k,m,plan:num(c.plan)>0}}
+const rUp=v=>{const st=v<10000?100:v<100000?500:1000;return Math.ceil(v/st)*st};
+function pPrice(cost,P){P=P||pricing();cost=num(cost);if(!(cost>0)||P.k==null)return null;const b=1-P.k,t=1-P.k-P.m;
+ return {be:b>0?rUp(cost/b):null,rec:t>0?rUp(cost/t):null}}
 const sortP=()=>[...S.products].sort((a,b)=>(a.name||'').localeCompare(b.name||''));
 const sortS=()=>[...S.shops].sort((a,b)=>(a.name||'').localeCompare(b.name||''));
 const hasL=x=>!!x&&typeof x.lat==='number'&&typeof x.lng==='number';
@@ -380,6 +387,40 @@ V.sozlama=()=>{const c=S.cfg||{};return `<div class="head"><div><h1>Sozlama</h1>
  <div class="acts" style="margin:12px 0"><button class="b" data-a="bak">JSON yuklab olish</button><button class="b" data-a="bakCopy">Nusxalash</button></div>
  <label>Zaxiradan tiklash (masalan, eski claude.ai versiyasidan)<input type="file" id="restore" accept=".json,application/json"></label>
  <p class="note">Fayldagi yozuvlar qo'shiladi yoki bir xil ID dagilar ustiga yoziladi; boshqa yozuvlar o'chmaydi.</p></div></div></div>`};
+V.narx=()=>{const P=pricing(),c=S.cfg||{},kp=P.k!=null?P.k*100:null,bad=P.k!=null&&P.k+P.m>=1;
+ const gm=P.r30>0?(P.r30-P.c30)/P.r30:null,net=P.r30-P.c30-P.E,beS=gm>0?P.E/gm:null,cv=num(F.calc),cr=pPrice(cv,P);
+ const ps=sortP().filter(p=>!F.q||(p.name||'').toLowerCase().includes(F.q.toLowerCase()));
+ const st=(p,x)=>{const pr=num(p.price),co=num(p.cost);if(!co)return '<span class="m">kirim narxi yo\'q</span>';if(!x)return '—';
+  if(pr<co)return '<b class="red">zarar: kirim narxidan past</b>';if(x.be&&pr<x.be)return '<b class="red">xarajatni qoplamaydi</b>';if(x.rec&&pr<x.rec)return '<span>foyda kam</span>';return '<b class="ok">✓ foydali</b>'};
+ return `<div class="head"><div><h1>Narx hisoblash</h1><p class="lead">Oylik xarajatlarni kiriting — har tovar uchun zararsiz va tavsiya etilgan sotish narxi hisoblanadi</p></div>
+ <div class="acts"><button class="b p" data-a="cost">+ Xarajat</button></div></div>
+ <div class="kpis">
+ <div class="kpi"><span>Oylik xarajat</span><b>${fm(P.E)}</b><small>${S.costs.length} ta modda</small></div>
+ <div class="kpi"><span>Oylik savdo ${P.plan?'(reja)':'(so\'nggi 30 kun)'}</span><b>${fm(P.R)}</b><small>so'm</small></div>
+ <div class="kpi"><span>Xarajat ulushi</span><b class="${bad?'red':''}">${kp==null?'—':kp.toFixed(1).replace('.',',')+'%'}</b><small>har sotuvdan xarajatga</small></div>
+ <div class="kpi"><span>Sof foyda (30 kun)</span><b class="${net<0?'red':''}">${fm(net)}</b><small>savdo − tannarx − xarajat</small></div>
+ <div class="kpi"><span>Zararsizlik nuqtasi</span><b>${beS==null?'—':fm(beS)}</b><small>oyiga shuncha savdo kerak</small></div></div>
+ <div class="grid2"><div style="display:grid;gap:22px;align-content:start">
+ <div class="card"><h2>Yangi tovar narxi</h2><p class="m">Kirim narxini yozing — qanchadan sotish kerakligi chiqadi</p>
+ <div class="fg" style="margin-top:10px"><label>Kirim narxi (so'm)<input id="calcI" data-f="calc" inputmode="decimal" value="${esc(F.calc)}" placeholder="Masalan: 12000"></label></div>
+ ${P.k==null?'<p class="red">Avval xarajatlarni va oylik savdo rejasini kiriting.</p>':bad?'<p class="red">Xarajat ulushi + foyda 100% dan oshdi — savdo rejasini oshiring yoki xarajatni kamaytiring.</p>':cv>0&&cr?`<ul class="list">
+  <li><span>Zararsiz narx <span class="m">(faqat xarajatni qoplaydi)</span></span><b class="n">${fm(cr.be)}</b></li>
+  <li><span>Tavsiya narx <span class="m">(${Math.round(P.m*100)}% sof foyda bilan)</span></span><b class="n">${fm(cr.rec)}</b></li>
+  <li><span>Ustama</span><b class="n">${Math.round((cr.rec/cv-1)*100)}%</b></li>
+  <li><span>Bir donadan sof foyda</span><b class="n">${fm(cr.rec-cv-cr.rec*P.k)}</b></li></ul>`:''}</div>
+ <div class="card"><h2>Tovarlar narxi</h2><div class="flt"><label class="grow">Qidirish<input id="q-nx" data-f="q" value="${esc(F.q)}" placeholder="Tovar nomi"></label></div>
+ ${ps.length?`<div class="tw"><table class="stack"><thead><tr><th>Tovar</th><th class="n">Kirim</th><th class="n">Joriy narx</th><th class="n">Zararsiz</th><th class="n">Tavsiya</th><th>Holat</th><th></th></tr></thead><tbody>
+ ${ps.map(p=>{const x=pPrice(p.cost,P);return `<tr><td><b>${esc(p.name)}</b></td><td class="n">${fm(p.cost)}</td><td class="n">${fm(p.price)}</td><td class="n">${x&&x.be?fm(x.be):'—'}</td><td class="n">${x&&x.rec?fm(x.rec):'—'}</td><td>${st(p,x)}</td>
+  <td><div class="row-a">${x&&x.rec&&num(p.price)<x.rec?`<button class="b s" data-a="setPr" data-id="${esc(p.id)}">${fm(x.rec)} qo'yish</button>`:''}</div></td></tr>`}).join('')}</tbody></table></div>`:'<p class="m">Tovar yo\'q.</p>'}</div></div>
+ <div style="display:grid;gap:22px;align-content:start">
+ <form class="card" id="narxF"><h2>Hisob sozlamasi</h2><div class="fg">
+ <label>Sof foyda (%)<input name="margin" inputmode="decimal" value="${c.margin!=null&&c.margin!==''?c.margin:10}"><span class="note">Har sotuvdan xarajatlardan keyin qoladigan foyda</span></label>
+ <label>Oylik savdo rejasi (so'm)<input name="plan" inputmode="decimal" value="${num(c.plan)>0?c.plan:''}" placeholder="${P.r30>0?'Bo\'sh = so\'nggi 30 kun: '+fm(P.r30):'Masalan: 100000000'}"><span class="note">Bo'sh qoldirsangiz so'nggi 30 kunlik haqiqiy savdo olinadi</span></label></div>
+ <div class="foot"><button class="b p">Saqlash</button></div></form>
+ <div class="card"><h2>Oylik xarajatlar</h2>${S.costs.length?`<ul class="list">${[...S.costs].sort((a,b)=>num(b.sum)-num(a.sum)).map(x=>`<li><a href="#" data-a="cost" data-id="${esc(x.id)}" style="color:inherit">${esc(x.name)}${x.note?` <span class="m">${esc(x.note)}</span>`:''}</a><b class="n">${fm(x.sum)}</b></li>`).join('')}
+  <li><b>Jami</b><b class="n">${fm(P.E)}</b></li></ul>`:'<p class="m">Hali xarajat yo\'q. «+ Xarajat» bilan ijara, ish haqi, yoqilg\'i va boshqalarni kiriting.</p>'}
+ <p class="note">Hisob: narx = kirim narxi ÷ (1 − xarajat ulushi − foyda%). Xarajat ulushi = oylik xarajat ÷ oylik savdo.</p></div></div></div>`};
+
 V.kirish=()=>`<form class="card login" id="loginF"><h1 style="font-size:32px">Kirish</h1><p class="lead">Google Sheets'ga ulangan Apps Script manzili va parolni kiriting. Shu qurilmada eslab qolinadi.</p>
  ${loginMsg?`<div class="warnbox">${esc(loginMsg)}</div>`:''}
  <label style="margin-top:14px">Apps Script manzili (…/exec)<input name="api" required value="${esc(CF.api)}" placeholder="https://script.google.com/macros/s/…/exec"></label>
@@ -396,6 +437,15 @@ function ask(t,yes){openD(`<h2>${t}</h2><div class="foot"><button class="b" data
 const fd=f=>Object.fromEntries(new FormData(f));
 const opts=(arr,sel,ph)=>(ph?`<option value="">${ph}</option>`:'')+arr.map(([v,t])=>`<option value="${esc(v)}" ${v===sel?'selected':''}>${esc(t)}</option>`).join('');
 
+function costForm(id){const x=id?byId('costs',id):{};if(id&&!x)return;
+ openD(`<h2>${id?'Xarajatni tahrirlash':'Yangi oylik xarajat'}</h2><form id="f"><div class="fg">
+ <label style="grid-column:1/-1">Nomi *<input name="name" required list="cnames" value="${esc(x.name||'')}" placeholder="Masalan: Ijara"></label><datalist id="cnames">${['Ijara','Ish haqi','Yoqilg\'i','Kommunal','Soliq','Mashina ta\'miri','Telefon va internet','Boshqa'].map(v=>`<option value="${esc(v)}">`).join('')}</datalist>
+ <label>Oyiga summa (so'm) *<input name="sum" inputmode="decimal" required value="${x.sum??''}"></label>
+ <label>Izoh<input name="note" value="${esc(x.note||'')}"></label></div>
+ <div class="foot">${id?'<button type="button" class="b x" data-x="del">O\'chirish</button>':''}<span class="sp"></span><button type="button" class="b" data-x="c">Bekor</button><button class="b p">Saqlash</button></div></form>`);
+ const f=$('#f');f.querySelector('[data-x=c]').onclick=closeD;
+ f.onsubmit=async e=>{e.preventDefault();if(!canW())return;const d=fd(f),o={...x,id:id||uid(),name:d.name.trim(),sum:num(d.sum),note:d.note.trim()};if(!o.name)return;if(await put('costs',o)){closeD();toast('Xarajat saqlandi')}};
+ f.querySelector('[data-x=del]')?.addEventListener('click',async()=>{if(!confirm('«'+x.name+'» xarajati o\'chirilsinmi?'))return;closeD();await del('costs',id);toast("O'chirildi")})}
 function prodForm(id){const p=id?byId('products',id):{};if(id&&!p)return;
  openD(`<h2>${id?'Tovarni tahrirlash':'Yangi tovar'}</h2><form id="f"><div class="fg">
  <label style="grid-column:1/-1">Nomi *<input name="name" required value="${esc(p.name||'')}"></label>
@@ -403,10 +453,13 @@ function prodForm(id){const p=id?byId('products',id):{};if(id&&!p)return;
  <label>O'lchov birligi<select name="unit">${opts(UNITS.map(u=>[u,u]),p.unit||'dona')}</select></label>
  <label>Kod / shtrix-kod<input name="code" value="${esc(p.code||'')}"></label>
  <label>Kirim narxi (so'm)<input name="cost" inputmode="decimal" value="${p.cost??''}"></label>
- <label>Sotish narxi (so'm) *<input name="price" inputmode="decimal" required value="${p.price??''}"></label>
+ <label>Sotish narxi (so'm) *<input name="price" inputmode="decimal" required value="${p.price??''}"><span class="note" id="prHint"></span></label>
  <label>Minimal qoldiq<input name="min" inputmode="decimal" value="${p.min??''}" placeholder="Shundan kam bo'lsa ogohlantiradi"></label></div>
  <div class="foot">${id?'<button type="button" class="b x" data-x="del">O\'chirish</button>':''}<span class="sp"></span><button type="button" class="b" data-x="c">Bekor</button><button class="b p">Saqlash</button></div></form>`);
- const f=$('#f');f.onsubmit=async e=>{e.preventDefault();if(!canW())return;const d=fd(f);
+ const f=$('#f'),hint=()=>{const h=$('#prHint'),x=pPrice(f.cost.value);if(!h)return;if(!x||!x.rec){h.innerHTML=num(f.cost.value)>0?'Tavsiya narx uchun «Narx» bo\'limida xarajatlarni kiriting':'';return}
+  const pr=num(f.price.value);h.innerHTML=`Zararsiz: <b>${fm(x.be)}</b> · tavsiya: <b>${fm(x.rec)}</b> ${pr!==x.rec?'<button type="button" class="b s" id="prSet">Qo\'yish</button>':''}${pr>0&&x.be&&pr<x.be?' <b class="red">— bu narx xarajatni qoplamaydi</b>':''}`;
+  const b=$('#prSet');if(b)b.onclick=()=>{f.price.value=x.rec;hint()}};f.cost.addEventListener('input',hint);f.price.addEventListener('input',hint);hint();
+ f.onsubmit=async e=>{e.preventDefault();if(!canW())return;const d=fd(f);
   const o={...p,id:id||uid(),name:d.name.trim(),cat:d.cat.trim(),unit:d.unit,code:d.code.trim(),cost:num(d.cost),price:num(d.price),min:num(d.min)};
   if(!o.name)return;if(await put('products',o)){closeD();toast('Tovar saqlandi')}};
  f.querySelector('[data-x=c]').onclick=closeD;
@@ -551,7 +604,7 @@ function akt(sid,f='',t=''){const s=byId('shops',sid);if(!s)return;const {open,r
  dlg.querySelector('[data-x=csv]').onclick=()=>saveFile(`akt-sverka-${(s.name||'').replace(/[^\p{L}\p{N}]+/gu,'-')}.csv`,csv([['Sana','Hujjat','Debet','Kredit','Qoldiq'],['','Davr boshi','','',Math.round(open)],...rows.map(r=>[ds(r.d),r.doc,Math.round(r.dr),Math.round(r.cr),Math.round(r.bal)]),['','Jami',Math.round(tdr),Math.round(tcr),Math.round(close)]]))}
 
 /* ---------- amallar ---------- */
-const A={prod:id=>prodForm(id),bulk:()=>bulkForm(),shop:id=>shopForm(id),order:id=>orderForm(id,'sale'),ret:id=>orderForm(id,'ret'),pay:a=>payForm(a),move:a=>moveForm(a),nak:id=>nak(id),akt:id=>akt(id),
+const A={cost:id=>costForm(id),setPr:async id=>{const p=byId('products',id),x=p&&pPrice(p.cost);if(!x||!x.rec||!canW())return;if(await put('products',{...p,price:x.rec}))toast(p.name+': '+fm(x.rec)+" so'm")},prod:id=>prodForm(id),bulk:()=>bulkForm(),shop:id=>shopForm(id),order:id=>orderForm(id,'sale'),ret:id=>orderForm(id,'ret'),pay:a=>payForm(a),move:a=>moveForm(a),nak:id=>nak(id),akt:id=>akt(id),
  otab:k=>{F.otab=k;render()},dtab:k=>{F.dtab=k;render()},
  selA:()=>{for(const s of mapShops())F.sel.add(s.id);F.route=F.rgeo=F.rinfo=null;render()},selN:()=>{F.sel.clear();F.route=F.rgeo=F.rinfo=null;render()},
  selT:()=>{F.sel.clear();for(const o of S.orders)if(o.kind!=='ret'&&o.status==='yuklandi'){const s=byId('shops',o.shop);if(hasL(s))F.sel.add(s.id)}F.route=F.rgeo=F.rinfo=null;if(!F.sel.size)toast("«Yuklandi» holatidagi, lokatsiyasi bor buyurtma yo'q");render()},
@@ -585,8 +638,10 @@ app.addEventListener('change',async e=>{const t=e.target,k=t.dataset.f;if(k&&(t.
 app.addEventListener('submit',async e=>{if(e.target.id==='loginF'){e.preventDefault();const d=fd(e.target),u=d.api.trim();
   if(!/^https:\/\/script\.google(usercontent)?\.com\/.+/.test(u)){loginMsg="Manzil https://script.google.com/macros/s/…/exec ko'rinishida bo'lishi kerak";render();return}
   CF.api=u;CF.pw=d.pw;ls.set('erpApi',u);ls.set('erpPw',d.pw);loginMsg='';setSt('','Ulanmoqda…');reload();return}
+ if(e.target.id==='narxF'){e.preventDefault();if(!canW())return;const d=fd(e.target),mg=num(d.margin);if(mg<0||mg>=90){toast("Foyda 0 dan 90% gacha bo'lsin");return}
+  if(await put('cfg',{...S.cfg,id:'cfg',margin:mg,plan:num(d.plan)}))toast('Saqlandi');return}
  if(e.target.id!=='cfgF')return;e.preventDefault();if(!canW())return;const d=fd(e.target),L=parseLoc(d.loc);if(d.loc.trim()&&!L){toast("Ombor lokatsiyasi noto'g'ri");return}
- if(await put('cfg',{id:'cfg',firm:d.firm.trim(),phone:d.phone.trim(),addr:d.addr.trim(),...(L||{})}))toast('Saqlandi')});
+ const o={...S.cfg,id:'cfg',firm:d.firm.trim(),phone:d.phone.trim(),addr:d.addr.trim(),...(L||{})};if(!L){delete o.lat;delete o.lng}if(await put('cfg',o))toast('Saqlandi')});
 function route(){if(view==='kirish'&&!ready)return render();const h=location.hash.slice(1);const nv=V[h]?h:'bosh';if(nv!==view){view=nv;F.q='';F.route=F.rgeo=F.rinfo=null;F.st='all';F.from='';F.to=''}render();window.scrollTo(0,0)}
 addEventListener('hashchange',route);route();
 
