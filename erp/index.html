@@ -189,7 +189,7 @@ const csv=rows=>'﻿'+rows.map(r=>r.map(v=>{v=String(v??'');return /[;"\n]/.test
 /* ---------- chizish ---------- */
 function render(){if(!ready&&view!=='kirish'){app.innerHTML='<div class="empty"><b>Yuklanmoqda…</b>Google Sheets\'dan ma\'lumot olinmoqda</div>';return}
  const a=document.activeElement,id=a&&a.id&&app.contains(a)?a.id:null;let ss=null;try{ss=id?a.selectionStart:null}catch{}
- if(lmap){lmap.remove();lmap=null}if(cfgMap){cfgMap.remove();cfgMap=null}app.innerHTML=(V[view]||V.bosh)();initMap();if(view==='sozlama')cfgMap=setupLoc('cfgLoc','cfgLocR','cfgGps','cfgPick',hasL(S.cfg)?S.cfg:null);
+ if(lmap){lmap.remove();lmap=null}if(cfgMap){cfgMap.remove();cfgMap=null}app.innerHTML=(V[view]||V.bosh)();initMap();if(view==='sozlama')cfgMap=setupLoc('cfgLoc','cfgLocR','cfgGps','cfgPick',hasL(S.cfg)?S.cfg:null,{addr:document.querySelector('#cfgF [name=addr]')});
  for(const l of document.querySelectorAll('.nav a'))l.classList.toggle('on',l.getAttribute('href')==='#'+view);
  if(id){const e=document.getElementById(id);if(e){e.focus();if(ss!=null)try{e.setSelectionRange(ss,ss)}catch{}}}}
 let raf=0;const schedule=()=>{if(!raf)raf=requestAnimationFrame(()=>{raf=0;render()})};
@@ -310,11 +310,24 @@ function getPos(){return new Promise((ok,no)=>{const lm=TG&&TG.LocationManager;
  function geo(){if(!navigator.geolocation)return no(new Error("Bu qurilmada GPS yo'q"));navigator.geolocation.getCurrentPosition(p=>ok({lat:p.coords.latitude,lng:p.coords.longitude}),e=>no(new Error(e.code===1?'Joylashuvga ruxsat berilmadi — brauzer yoki telefon sozlamasida ruxsat bering':"Joylashuv aniqlanmadi, qayta urinib ko'ring")),{enableHighAccuracy:true,timeout:15000,maximumAge:0})}
  if(lm&&TG.isVersionAtLeast&&TG.isVersionAtLeast('8.0')){const go=()=>{if(!lm.isLocationAvailable)return geo();lm.getLocation(d=>d?ok({lat:d.latitude,lng:d.longitude}):no(new Error('Lokatsiyaga ruxsat berilmadi — Telegram sozlamasida ruxsat bering')))};lm.isInited?go():lm.init(go);return}
  geo()})}
-function setupLoc(iid,rid,gid,pid,init){const inp=document.getElementById(iid),res=document.getElementById(rid);if(!inp)return null;let mk=null,tm=0,m=null;
+const CYR={а:'a',б:'b',в:'v',г:'g',д:'d',е:'e',ё:'yo',ж:'j',з:'z',и:'i',й:'y',к:'k',л:'l',м:'m',н:'n',о:'o',п:'p',р:'r',с:'s',т:'t',у:'u',ф:'f',х:'x',ц:'ts',ч:'ch',ш:'sh',щ:'sh',ъ:'ʼ',ы:'i',ь:'',э:'e',ю:'yu',я:'ya',ў:'oʻ',қ:'q',ғ:'gʻ',ҳ:'h'};
+const toLat=t=>!t||!/[а-яёўқғҳ]/i.test(t)?(t||''):t.replace(/(\S+?)(ский|ская|ское)\s+(район|тумани)/gi,'$1 tumani').replace(/\s+махалл[яиа]/gi,' mahallasi').replace(/\s+улица/gi,' koʻchasi').replace(/улица\s+(\S+)/gi,'$1 koʻchasi').replace(/(^|\s)(проспект|просп\.)\s*/gi,'$1shoh koʻchasi ').replace(/[а-яёўқғҳ]/gi,c=>{const l=CYR[c.toLowerCase()];return l===undefined?c:c===c.toLowerCase()?l:l.charAt(0).toUpperCase()+l.slice(1)}).replace(/\s+/g,' ').trim();
+async function revGeo(P){const r=await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${P.lat}&lon=${P.lng}&zoom=18&addressdetails=1&accept-language=uz,ru`);if(!r.ok)throw new Error('HTTP '+r.status);
+ const j=await r.json(),a=j.address||{};if(!j.address)throw new Error('manzil topilmadi');
+ const reg=toLat(a.county||a.district||a.city||a.town||a.village||a.state||'').replace(/\s+(tumani|shahri|viloyati)$/i,m=>m.toLowerCase()),loc=toLat(a.city||a.town||a.village||''),road=toLat(a.road||''),hn=a.house_number||'';
+ const parts=[road?road+(hn?' '+hn:''):'',toLat(a.neighbourhood||a.suburb||a.hamlet||''),loc!==reg?loc:''].filter(Boolean);
+ if(!road&&j.name)parts.unshift(toLat(j.name));return {reg,addr:[...new Set(parts)].join(', ')}}
+function setupLoc(iid,rid,gid,pid,init,fill){const inp=document.getElementById(iid),res=document.getElementById(rid);if(!inp)return null;let mk=null,tm=0,m=null,gt=0,gk='';
+ const put1=(el,v)=>{if(!el||!v||el.value===v)return false;if(el.value.trim()&&el.dataset.auto!==el.value)return false;el.value=v;el.dataset.auto=v;return true};
+ const auto=P=>{if(!fill||!P)return;clearTimeout(gt);gt=setTimeout(async()=>{const k=P.lat.toFixed(5)+','+P.lng.toFixed(5);if(k===gk)return;gk=k;const nt=document.getElementById(rid+'G');if(nt)nt.textContent='Manzil aniqlanmoqda…';
+  try{const g=await revGeo(P);if(k!==gk)return;const ch=[put1(fill.reg,g.reg)&&'hudud',put1(fill.addr,g.addr)&&'manzil'].filter(Boolean);
+   if(nt){nt.innerHTML=g.reg||g.addr?`Aniqlandi: ${esc([g.reg,g.addr].filter(Boolean).join(' — '))}${ch.length?' ✓ '+ch.join(' va ')+' yozildi':''}${[[fill.reg,g.reg],[fill.addr,g.addr]].some(([el,v])=>el&&v&&el.value!==v)?` <button type="button" class="b" style="padding:2px 8px">Qo'yish</button>`:''}`:'Manzil topilmadi';
+    const bt=nt.querySelector('button');if(bt)bt.onclick=()=>{[[fill.reg,g.reg],[fill.addr,g.addr]].forEach(([el,v])=>{if(el&&v){el.value=v;el.dataset.auto=v}});nt.textContent='✓ Hudud va manzil yozildi'}}}
+  catch(e){if(nt)nt.textContent='Manzil aniqlanmadi ('+e.message+') — qo\'lda yozing'}},700)};
  const show=()=>{res.innerHTML=locMsg(inp.value)||"Xaritada bosing, «Joriy joy» tugmasini bosing yoki xarita havolasini joylashtiring.";const P=parseLoc(inp.value);
-  if(m&&P){if(mk)mk.setLatLng([P.lat,P.lng]);else mk=L.marker([P.lat,P.lng],{draggable:true,icon:L.divIcon({className:'rn',iconSize:[20,20]})}).addTo(m).on('dragend',e=>{const q=e.target.getLatLng();inp.value=q.lat.toFixed(6)+', '+q.lng.toFixed(6);show()})}};
- const setP=(P,z)=>{inp.value=P.lat.toFixed(6)+', '+P.lng.toFixed(6);show();if(m)m.setView([P.lat,P.lng],z||Math.max(m.getZoom(),16))};
- inp.addEventListener('input',()=>{show();clearTimeout(tm);const v=inp.value.trim();
+  if(m&&P){if(mk)mk.setLatLng([P.lat,P.lng]);else mk=L.marker([P.lat,P.lng],{draggable:true,icon:L.divIcon({className:'rn',iconSize:[20,20]})}).addTo(m).on('dragend',e=>{const q=e.target.getLatLng();inp.value=q.lat.toFixed(6)+', '+q.lng.toFixed(6);show();auto({lat:q.lat,lng:q.lng})})}};
+ const setP=(P,z)=>{inp.value=P.lat.toFixed(6)+', '+P.lng.toFixed(6);show();auto(P);if(m)m.setView([P.lat,P.lng],z||Math.max(m.getZoom(),16))};
+ inp.addEventListener('input',()=>{show();clearTimeout(tm);const v=inp.value.trim();auto(parseLoc(v));
   if(!parseLoc(v)&&/^https:\/\/\S+$/.test(v)&&/goo\.gl|google\.|yandex|yango/i.test(v))tm=setTimeout(async()=>{res.textContent='Havola ochilmoqda…';
    try{const j=await call('resolve',{url:v}),P=parseLoc(j.url);if(P)setP(P,17);else res.innerHTML='<span class="red">Havoladan koordinata topilmadi.</span> Xaritada nuqtani bosing.'}catch(e){res.textContent='Havola ochilmadi: '+e.message}},500)});
  document.getElementById(gid).onclick=async()=>{res.textContent='Joylashuv aniqlanmoqda…';try{setP(await getPos(),17)}catch(e){res.innerHTML='<span class="red">'+esc(e.message)+'</span>'}};
@@ -359,7 +372,7 @@ V.sozlama=()=>{const c=S.cfg||{};return `<div class="head"><div><h1>Sozlama</h1>
  <div class="grid2"><form class="card" id="cfgF"><h2>Firma rekvizitlari</h2><div class="fg">
  <label>Firma nomi<input name="firm" value="${esc(c.firm||'')}" placeholder="Masalan: Savdo MChJ"></label><label>Telefon<input name="phone" value="${esc(c.phone||'')}"></label></div>
  <label>Manzil<input name="addr" value="${esc(c.addr||'')}"></label>
- <div style="margin-top:12px"><label for="cfgLoc">Ombor lokatsiyasi (marshrut shu yerdan boshlanadi)</label><div style="display:flex;gap:8px;margin-top:4px"><input name="loc" id="cfgLoc" value="${hasL(c)?c.lat+', '+c.lng:''}" placeholder="Xarita havolasi yoki 41.311151, 69.279737"><button type="button" class="b" id="cfgGps" style="flex:none">Joriy joy</button></div><span class="note" id="cfgLocR"></span><div id="cfgPick" class="pick"></div></div>
+ <div style="margin-top:12px"><label for="cfgLoc">Ombor lokatsiyasi (marshrut shu yerdan boshlanadi)</label><div style="display:flex;gap:8px;margin-top:4px"><input name="loc" id="cfgLoc" value="${hasL(c)?c.lat+', '+c.lng:''}" placeholder="Xarita havolasi yoki 41.311151, 69.279737"><button type="button" class="b" id="cfgGps" style="flex:none">Joriy joy</button></div><span class="note" id="cfgLocR"></span><span class="note" id="cfgLocRG" style="display:block;margin-top:4px"></span><div id="cfgPick" class="pick"></div></div>
  <div class="foot"><button class="b p">Saqlash</button></div></form>
  <div style="display:grid;gap:22px;align-content:start"><div class="card"><h2>Ulanish</h2><p class="m">Ma'lumotlar Google Sheets jadvalida saqlanadi${S.sheetUrl&&/^https:\/\//.test(S.sheetUrl)?` — <a class="lnk" href="${esc(S.sheetUrl)}" target="_blank" rel="noopener">jadvalni ochish</a>`:''}. Sahifa har 90 soniyada o'zi yangilanadi.</p>
  <p class="m" style="overflow-wrap:anywhere;margin-top:6px">${esc(CF.api)}</p><div class="acts" style="margin-top:10px"><button class="b" data-a="sync">Hozir yangilash</button>${TG?'':'<button class="b" data-a="logout">Chiqish</button>'}</div></div>
@@ -494,11 +507,11 @@ function shopForm(id){const s=id?byId('shops',id):{};if(id&&!s)return;
  <label>Mas'ul shaxs<input name="person" value="${esc(s.person||'')}"></label><label>Telefon<input name="phone" inputmode="tel" value="${esc(s.phone||'')}"></label>
  <label>Hudud / marshrut<input name="region" list="regs" value="${esc(s.region||'')}"></label><datalist id="regs">${[...new Set(S.shops.map(x=>x.region).filter(Boolean))].map(r=>`<option value="${esc(r)}">`).join('')}</datalist>
  <label>Manzil<input name="addr" value="${esc(s.addr||'')}"></label>
- <div style="grid-column:1/-1"><label for="locI">Lokatsiya</label><div style="display:flex;gap:8px;margin-top:4px"><input name="loc" id="locI" value="${hasL(s)?s.lat+', '+s.lng:''}" placeholder="Xarita havolasi yoki 41.311151, 69.279737"><button type="button" class="b" id="gps" style="flex:none">Joriy joy</button></div><span class="note" id="locR"></span><div id="pick" class="pick"></div></div>
+ <div style="grid-column:1/-1"><label for="locI">Lokatsiya</label><div style="display:flex;gap:8px;margin-top:4px"><input name="loc" id="locI" value="${hasL(s)?s.lat+', '+s.lng:''}" placeholder="Xarita havolasi yoki 41.311151, 69.279737"><button type="button" class="b" id="gps" style="flex:none">Joriy joy</button></div><span class="note" id="locR"></span><span class="note" id="locRG" style="display:block;margin-top:4px"></span><div id="pick" class="pick"></div></div>
  <label>Boshlang'ich qarz (so'm)<input name="open" inputmode="decimal" value="${s.open||''}" placeholder="Tizimdan oldingi qarz"></label>
  <label>Izoh<input name="note" value="${esc(s.note||'')}"></label></div>
  <div class="foot">${id?'<button type="button" class="b x" data-x="del">O\'chirish</button>':''}<span class="sp"></span><button type="button" class="b" data-x="c">Bekor</button><button class="b p">Saqlash</button></div></form>`);
- const f=$('#f');f.querySelector('[data-x=c]').onclick=closeD;pickMap=setupLoc('locI','locR','gps','pick',hasL(s)?s:null);
+ const f=$('#f');f.querySelector('[data-x=c]').onclick=closeD;pickMap=setupLoc('locI','locR','gps','pick',hasL(s)?s:null,{reg:f.querySelector('[name=region]'),addr:f.querySelector('[name=addr]')});
  f.onsubmit=async e=>{e.preventDefault();if(!canW())return;const d=fd(f),L=parseLoc(d.loc);if(d.loc.trim()&&!L){toast("Lokatsiya noto'g'ri — koordinata yoki uzun havola kiriting");return}
   const o={...s,id:id||uid(),name:d.name.trim(),person:d.person.trim(),phone:d.phone.trim(),region:d.region.trim(),addr:d.addr.trim(),open:num(d.open),note:d.note.trim()};if(L){o.lat=L.lat;o.lng=L.lng}else{delete o.lat;delete o.lng}
   if(!o.name)return;if(await put('shops',o)){closeD();toast("Do'kon saqlandi")}};
