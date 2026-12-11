@@ -162,7 +162,7 @@ const km=(a,b)=>{const r=Math.PI/180,dl=(b.lat-a.lat)*r,dn=(b.lng-a.lng)*r,h=Mat
 const fkm=d=>d<10?d.toFixed(1).replace('.',','):String(Math.round(d));
 
 /* ---------- saqlash (Google Sheets / Apps Script) ---------- */
-const API_DEFAULT='';
+const API_DEFAULT='https://script.google.com/macros/s/AKfycbxuh8huVZSk38Ovv84SZFyf2v1AXOXxsDm3w5u58Tbs5SKZTeYw8P2J8uXJjYpGD0Mc/exec';
 const TG=window.Telegram&&window.Telegram.WebApp&&window.Telegram.WebApp.initData?window.Telegram.WebApp:null;
 const ls={get:k=>{try{return localStorage.getItem(k)||''}catch{return ''}},set:(k,v)=>{try{v?localStorage.setItem(k,v):localStorage.removeItem(k)}catch{}}};
 const CF={api:ls.get('erpApi')||API_DEFAULT,pw:ls.get('erpPw')};
