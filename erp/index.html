@@ -218,7 +218,7 @@ const fkm=d=>d<10?d.toFixed(1).replace('.',','):String(Math.round(d));
 const API_DEFAULT='https://script.google.com/macros/s/AKfycbxuh8huVZSk38Ovv84SZFyf2v1AXOXxsDm3w5u58Tbs5SKZTeYw8P2J8uXJjYpGD0Mc/exec';
 const TG=window.Telegram&&window.Telegram.WebApp&&window.Telegram.WebApp.initData?window.Telegram.WebApp:null;
 const ls={get:k=>{try{return localStorage.getItem(k)||''}catch{return ''}},set:(k,v)=>{try{v?localStorage.setItem(k,v):localStorage.removeItem(k)}catch{}}};
-const CF={api:ls.get('erpApi')||API_DEFAULT,pw:ls.get('erpPw')};
+const CF={api:ls.get('erpApi')||API_DEFAULT,pw:ls.get('erpPw'),login:ls.get('erpLogin')};
 /* Navbat: har yozuv avval shu qurilmaga yoziladi, keyin serverga ketadi. Yozuv ID bo'yicha saqlangani uchun qayta yuborish ikkilantirmaydi. */
 const QK='erpQ',CK='erpCache';let memQ=null,netErr=false,sentN=0,fl=null,cacheT=0;
 const qGet=()=>{if(memQ)return memQ;try{return JSON.parse(localStorage.getItem(QK)||'[]')}catch{return []}};
@@ -255,7 +255,7 @@ function setSt(k,t){const e=$('#st');e.className='st '+k;e.textContent=t}
 function busy(d){busyN+=d;updSt()}
 let tt=0;function toast(t){if(/saqlandi$/.test(t)&&(netErr||navigator.onLine===false)&&qGet().length)t+=' (internet kelganda yuboriladi)';const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>e.classList.remove('on'),3800)}
 async function call(op,args={}){const nx=m=>Object.assign(new Error(m),{net:true});let r,j;
- try{r=await fetch(CF.api,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({...args,op,pw:CF.pw,tg:TG?TG.initData:''}),signal:AbortSignal.timeout?AbortSignal.timeout(90000):undefined})}catch{throw nx("internet yo'q yoki server javob bermadi")}
+ try{r=await fetch(CF.api,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({...args,op,login:CF.login,pw:CF.pw,tg:TG?TG.initData:''}),signal:AbortSignal.timeout?AbortSignal.timeout(90000):undefined})}catch{throw nx("internet yo'q yoki server javob bermadi")}
  if(!r.ok)throw nx('HTTP '+r.status);try{j=await r.json()}catch{throw nx("Javob o'qilmadi — Apps Script manzilini tekshiring")}
  if(!j.ok){const e=new Error(j.error||'Xato');e.code=j.code;throw e}return j}
 function memPut(c,o){if(c==='cfg'){S.cfg=o;return}const a=S[c],i=a.findIndex(x=>x.id===o.id);i<0?a.push(o):a[i]=o}
@@ -469,10 +469,9 @@ V.sozlama=()=>{const c=S.cfg||{};return `<div class="head"><div><h1>Sozlama</h1>
  <div class="foot"><button class="b p">Saqlash</button></div></form>
  <div style="display:grid;gap:22px;align-content:start"><div class="card"><h2>Ulanish</h2><p class="m">Ma'lumotlar Google Sheets jadvalida saqlanadi${S.sheetUrl&&/^https:\/\//.test(S.sheetUrl)?` — <a class="lnk" href="${esc(S.sheetUrl)}" target="_blank" rel="noopener">jadvalni ochish</a>`:''}. Sahifa har 90 soniyada o'zi yangilanadi.</p>
  <p class="m" style="overflow-wrap:anywhere;margin-top:6px">${esc(CF.api)}</p><div class="acts" style="margin-top:10px"><button class="b" data-a="sync">Hozir yangilash</button>${TG?'':'<button class="b" data-a="logout">Chiqish</button>'}</div></div>
- ${S.staff?`<form class="card" id="staffF"><h2>Xodimlar</h2><p class="m">Xodim o'z paroli bilan kiradi va faqat Buyurtmalar hamda To'lovlarni ko'radi. Kirim narxi, foyda va hisobot unga ko'rinmaydi. O'zi yozganini tahrirlaydi, hech narsani o'chira olmaydi.</p>
- ${S.staff.length?`<ul class="list">${S.staff.map(x=>`<li><b>${esc(x.name)}</b><button type="button" class="b s x" data-a="staffDel" data-id="${esc(x.name)}">O'chirish</button></li>`).join('')}</ul>`:''}
- <div class="fg" style="margin-top:12px"><label>Ismi<input name="name" required maxlength="40" autocomplete="off"></label><label>Paroli<input name="pass" type="password" required minlength="8" autocomplete="new-password"><span class="note">Kamida 8 belgi. Mavjud ism yozilsa, paroli almashadi</span></label></div>
- <div class="foot"><button class="b p">Saqlash</button></div></form>`:''}
+ ${S.staff?`<div class="card"><h2>Agentlar</h2><p class="m">Agent o'z logini va paroli bilan kiradi, faqat Buyurtmalar hamda To'lovlarni ko'radi. Kirim narxi, foyda va hisobot unga ko'rinmaydi. O'zi yozganini tahrirlaydi, hech narsani o'chira olmaydi.</p>
+ ${S.staff.length?`<ul class="list">${S.staff.map(x=>`<li><span><b>${esc(x.name)}</b><div class="m">${esc(x.phone||'')}${x.phone?' · ':''}login: ${esc(x.login||'')}</div></span><button class="b s" data-a="staff" data-id="${esc(x.name)}">Tahrir</button></li>`).join('')}</ul>`:'<p class="m" style="margin-top:8px">Hali agent yo\'q.</p>'}
+ <div class="acts" style="margin-top:12px"><button class="b p" data-a="staff">+ Agent</button></div></div>`:''}
  <div class="card"><h2>Zaxira nusxa</h2><p class="m">Barcha ma'lumot bitta JSON faylga yoziladi. Google Sheets o'zi ham versiyalar tarixini saqlaydi (Fayl → Versiyalar tarixi).</p>
  <div class="acts" style="margin:12px 0"><button class="b" data-a="bak">JSON yuklab olish</button><button class="b" data-a="bakCopy">Nusxalash</button></div>
  <label>Zaxiradan tiklash (masalan, eski claude.ai versiyasidan)<input type="file" id="restore" accept=".json,application/json"></label>
@@ -512,11 +511,12 @@ V.narx=()=>{const P=pricing(),c=S.cfg||{},kp=P.k!=null?P.k*100:null,bad=P.k!=nul
   <li><b>Jami</b><b class="n">${fm(P.E)}</b></li></ul>`:'<p class="m">Hali xarajat yo\'q. «+ Xarajat» bilan ijara, ish haqi, yoqilg\'i va boshqalarni kiriting.</p>'}
  <p class="note">Hisob: narx = kirim narxi ÷ (1 − xarajat ulushi − foyda%). Xarajat ulushi = oylik xarajat ÷ oylik savdo.</p></div></div></div>`};
 
-V.kirish=()=>`<form class="card login" id="loginF"><h1 style="font-size:32px">Kirish</h1><p class="lead">Google Sheets'ga ulangan Apps Script manzili va parolni kiriting. Shu qurilmada eslab qolinadi.</p>
+V.kirish=()=>`<form class="card login" id="loginF"><h1 style="font-size:32px">Kirish</h1><p class="lead">Login va parolingizni kiriting. Shu qurilmada eslab qolinadi.</p>
  ${loginMsg?`<div class="warnbox">${esc(loginMsg)}</div>`:''}
- <label style="margin-top:14px">Apps Script manzili (…/exec)<input name="api" required value="${esc(CF.api)}" placeholder="https://script.google.com/macros/s/…/exec"></label>
+ <label style="margin-top:14px">Login<input name="login" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" value="${esc(CF.login||'')}" placeholder="Agent logini yoki admin"></label>
  <label style="margin-top:12px">Parol${TG?' (Telegramda shart emas)':''}<input name="pw" type="password" autocomplete="current-password" ${TG?'':'required'}></label>
- <div class="foot"><button class="b p" style="width:100%">Kirish</button></div></form>`;
+ <div class="foot"><button class="b p" style="width:100%">Kirish</button></div>
+ <details style="margin-top:14px"><summary class="m">Server manzili</summary><label style="margin-top:8px">Apps Script (…/exec)<input name="api" value="${esc(CF.api)}"></label></details></form>`;
 
 /* ---------- oynalar ---------- */
 function openD(h){if(pickMap){pickMap.remove();pickMap=null}dlg.dataset.nak='';dlg.innerHTML=h;ov.classList.add('on');setTimeout(()=>dlg.querySelector('input:not([type=date]),select,textarea')?.focus(),30)}
@@ -528,6 +528,17 @@ function ask(t,yes){openD(`<h2>${t}</h2><div class="foot"><button class="b" data
 const fd=f=>Object.fromEntries(new FormData(f));
 const opts=(arr,sel,ph)=>(ph?`<option value="">${ph}</option>`:'')+arr.map(([v,t])=>`<option value="${esc(v)}" ${v===sel?'selected':''}>${esc(t)}</option>`).join('');
 
+function staffForm(n){const x=n?(S.staff||[]).find(s=>s.name===n):null;if(n&&!x)return;
+ openD(`<h2>${x?'Agentni tahrirlash':'Yangi agent'}</h2><form id="f" autocomplete="off"><div class="fg">
+ <label>Ismi *<input name="name" required maxlength="40" value="${esc(x?.name||'')}" ${x?'readonly':''}>${x?'<span class="note">Hujjatlari shu nomga yozilgani uchun o\'zgarmaydi</span>':''}</label>
+ <label>Telefon raqami *<input name="phone" inputmode="tel" required maxlength="30" value="${esc(x?.phone||'')}" placeholder="+998 90 123 45 67"></label>
+ <label>Login *<input name="login" required minlength="3" maxlength="30" autocapitalize="none" autocorrect="off" spellcheck="false" value="${esc(x?.login||'')}" placeholder="Masalan: ali"><span class="note">Lotin harflari, raqam, nuqta, chiziqcha</span></label>
+ <label>Parol ${x?'':'*'}<input name="pass" ${x?'':'required'} minlength="8" autocapitalize="none" autocorrect="off" spellcheck="false"><span class="note">${x?'Bo\'sh qolsa eski parol qoladi. ':''}Kamida 8 belgi. Agentga aytish uchun yozib oling — keyin ko'rinmaydi</span></label></div><div id="sErr"></div>
+ <div class="foot">${x?'<button type="button" class="b x" data-x="del">O\'chirish</button>':''}<span class="sp"></span><button type="button" class="b" data-x="c">Bekor</button><button class="b p">Saqlash</button></div></form>`);
+ const f=$('#f'),sv=f.querySelector('.b.p');f.querySelector('[data-x=c]').onclick=closeD;f.querySelector('[data-x=del]')?.addEventListener('click',()=>A.staffDel(n));
+ f.onsubmit=async e=>{e.preventDefault();const d=fd(f);sv.disabled=true;
+  try{S.staff=(await call('staffPut',{name:d.name.trim(),phone:d.phone.trim(),agentLogin:d.login.trim(),pass:d.pass,edit:!!x})).staff;closeD();render();toast('Agent saqlandi')}
+  catch(er){sv.disabled=false;$('#sErr').innerHTML=`<div class="warnbox">Saqlanmadi: ${esc(er.message)}</div>`}}}
 function costForm(id){const x=id?byId('costs',id):{};if(id&&!x)return;
  openD(`<h2>${id?'Xarajatni tahrirlash':'Yangi oylik xarajat'}</h2><form id="f"><div class="fg">
  <label style="grid-column:1/-1">Nomi *<input name="name" required list="cnames" value="${esc(x.name||'')}" placeholder="Masalan: Ijara"></label><datalist id="cnames">${['Ijara','Ish haqi','Yoqilg\'i','Kommunal','Soliq','Mashina ta\'miri','Telefon va internet','Boshqa'].map(v=>`<option value="${esc(v)}">`).join('')}</datalist>
@@ -762,7 +773,8 @@ function akt(sid,f='',t=''){const s=byId('shops',sid);if(!s)return;const {open,r
 /* ---------- amallar ---------- */
 const bakD=()=>{const r={v:1,date:today(),cfg:S.cfg};for(const c of COLS)r[c]=S[c];return r};
 const A={supF:k=>supForm(k),supPay:k=>supPayForm(k),supAkt:k=>supAkt(k),
- staffDel:async n=>{if(!confirm(`«${n}» endi kira olmaydi. O'chirilsinmi?`))return;try{S.staff=(await call('staffDel',{name:n})).staff;render();toast("Xodim o'chirildi")}catch(e){toast("O'chirilmadi: "+e.message)}},
+ staff:n=>staffForm(n),
+ staffDel:async n=>{if(!confirm(`«${n}» endi kira olmaydi. O'chirilsinmi?`))return;closeD();try{S.staff=(await call('staffDel',{name:n})).staff;render();toast("Agent o'chirildi")}catch(e){toast("O'chirilmadi: "+e.message)}},
  cost:id=>costForm(id),setPr:async id=>{const p=byId('products',id),x=p&&pPrice(p.cost);if(!x||!x.rec||!canW())return;if(await put('products',{...p,price:x.rec}))toast(p.name+': '+fm(x.rec)+" so'm")},prod:id=>prodForm(id),bulk:()=>bulkForm(),shop:id=>shopForm(id),order:id=>orderForm(id,'sale'),ret:id=>orderForm(id,'ret'),pay:a=>payForm(a),move:a=>moveForm(a),nak:id=>nak(id),akt:id=>akt(id),
  otab:k=>{F.otab=k;render()},dtab:k=>{F.dtab=k;render()},
  selA:()=>{for(const s of mapShops())F.sel.add(s.id);F.route=F.rgeo=F.rinfo=null;render()},selN:()=>{F.sel.clear();F.route=F.rgeo=F.rinfo=null;render()},
@@ -798,9 +810,7 @@ app.addEventListener('change',async e=>{const t=e.target,k=t.dataset.f;if(k&&(t.
   if(j.cfg&&typeof j.cfg==='object')await put('cfg',{...j.cfg,id:'cfg'});toast(n+' ta yozuv tiklandi')}catch{toast("Fayl o'qilmadi")}t.value=''}});
 app.addEventListener('submit',async e=>{if(e.target.id==='loginF'){e.preventDefault();const d=fd(e.target),u=d.api.trim();
   if(!/^https:\/\/script\.google(usercontent)?\.com\/.+/.test(u)){loginMsg="Manzil https://script.google.com/macros/s/…/exec ko'rinishida bo'lishi kerak";render();return}
-  ls.set(CK,'');CF.api=u;CF.pw=d.pw;ls.set('erpApi',u);ls.set('erpPw',d.pw);loginMsg='';setSt('','Ulanmoqda…');reload();return}
- if(e.target.id==='staffF'){e.preventDefault();const d=fd(e.target),n=d.name.trim(),b=e.target.querySelector('.b.p');if((S.staff||[]).some(x=>x.name.toLowerCase()===n.toLowerCase())&&!confirm(`«${n}» paroli almashtirilsinmi?`))return;
-  b.disabled=true;try{S.staff=(await call('staffPut',{name:n,pass:d.pass})).staff;render();toast('Xodim saqlandi')}catch(x){b.disabled=false;toast('Saqlanmadi: '+x.message)}return}
+  ls.set(CK,'');CF.api=u;CF.pw=d.pw;CF.login=d.login.trim().toLowerCase();ls.set('erpLogin',CF.login);ls.set('erpApi',u);ls.set('erpPw',d.pw);loginMsg='';setSt('','Ulanmoqda…');reload();return}
  if(e.target.id==='narxF'){e.preventDefault();if(!canW())return;const d=fd(e.target),mg=num(d.margin);if(mg<0||mg>=90){toast("Foyda 0 dan 90% gacha bo'lsin");return}
   if(await put('cfg',{...S.cfg,id:'cfg',margin:mg,plan:num(d.plan)}))toast('Saqlandi');return}
  if(e.target.id!=='cfgF')return;e.preventDefault();if(!canW())return;const d=fd(e.target),L=parseLoc(d.loc);if(d.loc.trim()&&!L){toast("Ombor lokatsiyasi noto'g'ri");return}
@@ -812,7 +822,7 @@ addEventListener('hashchange',route);route();
 function view0(msg){loginMsg=msg||'';view='kirish';setSt('warn','Ulanmagan');render()}
 function load(d){for(const c of COLS)S[c]=Array.isArray(d[c])?d[c]:[];S.cfg=d.cfg||{};S.sheetUrl=d.sheetUrl||'';S.me=d.me||{role:'admin',name:''};S.staff=d.staff||null;applyQ();
  const w=$('#who');w.hidden=isA();w.textContent=S.me.name+' · Chiqish'}
-function authFail(){CF.pw='';ls.set('erpPw','');ls.set(CK,'');ready=false;view0(TG?"Telegram akkauntingizga ruxsat yo'q — ADMINS ga ID qo'shing yoki parol bilan kiring":"Parol noto'g'ri")}
+function authFail(){CF.pw='';ls.set('erpPw','');ls.set(CK,'');ready=false;view0(TG?"Telegram akkauntingizga ruxsat yo'q — ADMINS ga ID qo'shing yoki parol bilan kiring":"Login yoki parol noto'g'ri")}
 /* ma'lumot kelgach: ruxsat yo'q bo'limda turgan bo'lsa o'z bo'limiga o'tadi */
 function show(first){if(view==='kirish'||(!isA()&&!AV.includes(view))){view='';route()}else if(first||(!ov.classList.contains('on')&&view!=='sozlama'))render()}
 async function reload(n){n=typeof n==='number'?n:0;if(!CF.api||(!CF.pw&&!TG)){view0();return}
